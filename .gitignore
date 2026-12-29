@@ -1,0 +1,16 @@
+# Signing keys and passwords
+signing/
+*.keystore
+*.jks
+*.p12
+.env
+.env.*
+
+# Build output, downloaded tools and packaged copies
+.build/
+.tools/
+node_modules/
+*.apk
+*.idsig
+*.shortcut
+*.zip

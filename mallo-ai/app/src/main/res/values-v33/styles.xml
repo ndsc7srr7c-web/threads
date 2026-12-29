@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Break Korean lines between words, not inside them. -->
+    <style name="Text" parent="android:Widget.Material.TextView">
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineBreakWordStyle">phrase</item>
+    </style>
+</resources>

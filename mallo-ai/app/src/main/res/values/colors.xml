@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#1E1E1E</color>
+    <color name="scrim">#F91E1E1E</color>
+    <color name="purple">#A78BFA</color>
+    <color name="text">#E1E1E1</color>
+    <color name="text_strong">#FFFFFF</color>
+    <color name="text_dim">#A0A0A0</color>
+    <color name="status">#A8A8A8</color>
+    <color name="action">#7FA9FF</color>
+    <color name="pill">#2D2D2F</color>
+    <color name="pill_ripple">#33FFFFFF</color>
+    <color name="switch_on">#3779F1</color>
+    <color name="switch_on_track">#253B60</color>
+    <color name="switch_off">#B8BAB7</color>
+    <color name="switch_off_track">#606163</color>
+</resources>

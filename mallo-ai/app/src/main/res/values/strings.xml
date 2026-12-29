@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">말로 AI</string>
+
+    <!-- Settings screen -->
+    <string name="h_ready">1. 준비</string>
+    <string name="p_mic">① 마이크 · %s</string>
+    <string name="p_overlay">② 다른 앱 위에 표시 · %s</string>
+    <string name="p_noti">③ 알림 (선택) · %s</string>
+    <string name="p_ok">허용됨</string>
+    <string name="p_ask">눌러서 허용</string>
+    <string name="overlay_pick">목록에서 \'말로 AI\'를 찾아 켜 주세요</string>
+    <string name="restricted_help">②를 눌렀는데 \'제한된 설정\'이라고 막히면: 아래 버튼을 누르고, 오른쪽 위 점 세 개(⋮)에서 \'제한된 설정 허용\'을 누른 뒤 ②를 다시 눌러 주세요.</string>
+    <string name="restricted_open">앱 정보 열기</string>
+    <string name="sw_edge">가장자리 버튼 켜기</string>
+    <string name="sw_inset">선을 조금 안쪽에 두기</string>
+    <string name="cap_inset">버튼을 밀 때 \'뒤로 가기\'가 함께 눌리면 켜세요. 겹침이 감지되면 저절로 켜집니다.</string>
+    <string name="cap_reboot">휴대폰을 다시 켠 뒤에는 이 앱을 한 번 열어 주세요.</string>
+    <string name="need_ready">먼저 ① 마이크와 ② 다른 앱 위에 표시를 허용해 주세요</string>
+    <string name="h_guide">2. 쓰는 법</string>
+    <string name="guide">• 평소에는 화면 끝에 가는 선만 보입니다.\n\n• 누른 채 말하기: 선을 누르는 순간 듣기 시작합니다. 손을 떼지 말고 보낼 AI 쪽으로 조금 밀었다가 떼면 그 앱이 열립니다. 아이콘에 닿지 않아도 됩니다. 제자리로 돌아오거나 아주 멀리 벗어나서 떼면 취소됩니다.\n\n• 짧게 누르기: 손을 떼도 화면이 열려 있습니다. 말한 뒤 글을 눌러 고치고, 보낼 앱의 아이콘을 누르세요. 빈 곳을 누르면 닫힙니다.\n\n• 버튼 옮기기: 짧게 눌러 화면을 연 다음, 보라색 동그라미를 위아래나 반대쪽 끝으로 끌어다 놓으세요. 평소의 선은 끌어도 움직이지 않습니다.\n\n• 클립보드: 켜기 전에는 보내지 않습니다. \'클립보드의 … 함께 보내기\'를 누르거나, 누른 채 그 점 위를 지나가면 켜지고 꺼집니다.\n\n• 전송 버튼은 AI 앱에서 직접 누르세요. 이 앱이 대신 누르지 않습니다.</string>
+    <string name="h_targets">3. 보낼 AI 앱</string>
+    <string name="cap_targets">말하기 창에 이 순서로 나옵니다. 최대 7개.</string>
+    <string name="none_yet">아직 고른 앱이 없습니다. 아래에서 추가하세요.</string>
+    <string name="h_others">추가할 수 있는 앱</string>
+    <string name="up">▲</string>
+    <string name="down">▼</string>
+    <string name="remove">빼기</string>
+    <string name="add">추가</string>
+    <string name="cd_up">%s 위로</string>
+    <string name="cd_down">%s 아래로</string>
+    <string name="cd_remove">%s 빼기</string>
+    <string name="cd_add">%s 추가</string>
+    <string name="full">최대 7개까지 고를 수 있어요. 먼저 하나를 빼 주세요</string>
+    <string name="cap_privacy">이 앱에는 인터넷 권한이 없습니다. 음성은 휴대폰에 있는 음성 인식(보통 Google)이 글로 바꿉니다.</string>
+
+    <!-- Talk window -->
+    <string name="starting">마이크를 켜는 중</string>
+    <string name="listening">듣고 있어요</string>
+    <string name="paused">잠시 멈췄어요</string>
+    <string name="hint_move">원하는 AI 쪽으로 움직이세요</string>
+    <string name="hint_cancel">여기서 떼면 취소됩니다</string>
+    <string name="hint_no_apps">말로 AI 앱에서 보낼 AI를 먼저 골라 주세요</string>
+    <string name="hint_open">%s 열기</string>
+    <string name="hint_opening">%s 여는 중</string>
+    <string name="hint_tap">말한 뒤 보낼 앱을 누르세요</string>
+    <string name="hint_resume">보라색 동그라미를 누르면 이어서 말합니다</string>
+    <string name="hint_drop">원하는 높이나 반대쪽 끝에 놓으세요</string>
+    <string name="clip_with">클립보드의 %s 함께 보내기</string>
+    <string name="clip_text">텍스트</string>
+    <string name="clip_image">이미지</string>
+    <string name="cd_send">%s(으)로 보내기</string>
+    <string name="cd_dot">듣기 멈춤 또는 다시 시작. 끌면 버튼을 옮깁니다</string>
+
+    <!-- Problems -->
+    <string name="err_no_engine">음성 인식을 찾지 못했어요. Google 앱을 설치하거나 업데이트해 주세요.</string>
+    <string name="err_network">인터넷 연결을 확인해 주세요.</string>
+    <string name="err_mic_busy">다른 앱이 마이크를 쓰고 있어요.</string>
+    <string name="err_permission">음성 인식 앱에 마이크 권한이 없어요. 설정 &gt; 애플리케이션 &gt; Google &gt; 권한에서 마이크를 허용해 주세요.</string>
+    <string name="err_language">한국어 음성 인식을 쓸 수 없어요. Google 앱을 업데이트해 주세요.</string>
+    <string name="err_other">음성 인식이 응답하지 않아요. 잠시 뒤 다시 눌러 주세요.</string>
+    <string name="err_open">앱을 열지 못했어요. 말한 내용은 클립보드에 복사해 두었어요.</string>
+    <string name="err_image">%s은(는) 이미지를 받지 못해서 글만 보냈어요</string>
+    <string name="inset_auto">\'뒤로 가기\'와 겹쳐서 선을 조금 안쪽으로 옮겼어요</string>
+
+    <!-- Notification -->
+    <string name="noti_channel">가장자리 버튼</string>
+    <string name="noti_title">말로 AI 켜짐</string>
+    <string name="noti_text">화면 끝의 선을 누르고 말하세요</string>
+    <string name="noti_off">끄기</string>
+    <string name="noti_wake_title">말로 AI가 꺼졌어요</string>
+    <string name="noti_wake_text">눌러서 다시 켜기</string>
+</resources>

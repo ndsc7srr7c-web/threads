@@ -1,0 +1,143 @@
+--- a/price-metrics.js
++++ b/price-metrics.js
+@@ -4,7 +4,9 @@
+  if(window.abInspection||window.navigator?.webdriver||window.navigator?.globalPrivacyControl||window.navigator?.doNotTrack==='1'||window.doNotTrack==='1')return;
+  const store='ab-price-cohort-v1',life=1800000,topLevel=window.top===window;
+  const locale=location.pathname.match(/^\/(en|ja|zh-Hans|zh-Hant|vi|th)(?=\/|$)/)?.[1]||'ko';
+- const priceHome=!!document.querySelector('#cost-compare .ab-price-guide');
++ // Only the Korean home has the cost table. In the other languages #cost-compare
++ // is a paragraph about session counts, so it must not be counted as the table.
++ const priceHome=!!document.querySelector('#cost-compare table');
+  const isBooking=/^\/(?:en\/|ja\/|zh-Hans\/|zh-Hant\/|vi\/|th\/)?booking(?:\/index\.html|\/)?$/.test(location.pathname);
+  const valid=v=>v&&/^[a-f0-9]{32}$/.test(v.key)&&Number.isSafeInteger(v.at)&&Date.now()>=v.at&&Date.now()-v.at<life;
+  function read(){try{const v=JSON.parse(sessionStorage.getItem(store));return valid(v)?v:null}catch{return null}}
+@@ -29,7 +31,7 @@
+  if(!topLevel)return;
+  window.abPriceContext=current;
+  if(priceHome){
+-  const card=document.querySelector('#cost-compare .ab-price-guide'),rows=[...card.querySelectorAll('.ab-price-row')];
++  const card=document.querySelector('#cost-compare table'),rows=[...card.querySelectorAll('tbody tr')];
+   let timer=null;
+   function aRowVisible(){
+    if(document.visibilityState!=='visible')return false;
+--- a/journey-metrics.js
++++ b/journey-metrics.js
+@@ -43,9 +43,9 @@
+   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')set({flags:isBooking?4:/^\/cases(?:\/|$)/.test(path)?2:1})});
+   return;
+  }
+- // The first matching selector wins: the price card is nested inside FAQ.
++ // The first matching selector wins: the cost table is nested inside FAQ.
+  const zones=[
+-  [5,'#cost-compare .ab-price-guide'],[0,'main .editorial-hero'],[1,'#ab-channels'],[2,'main .areas,main .ask-area'],[3,'#portfolio'],[4,'#consultation-guide,#visit-planning'],[6,'#reviews'],[7,'#director'],[8,'main .academy-callout'],[9,'#press'],[10,'#location'],[11,'#contact'],[12,'footer']
++  [5,'#cost-compare table'],[0,'main .editorial-hero'],[1,'#ab-channels'],[2,'main .areas,main .ask-area'],[3,'#portfolio'],[4,'#consultation-guide,#visit-planning'],[6,'#reviews'],[7,'#director'],[8,'main .academy-callout'],[9,'#press'],[10,'#location'],[11,'#contact'],[12,'footer']
+  ];
+  function depth(){const max=document.documentElement.scrollHeight-window.innerHeight;return max>0?Math.max(0,Math.min(100,Math.floor(window.scrollY/max*100+.05))):100}
+  function zone(){
+--- a/ab-geo.js
++++ b/ab-geo.js
+@@ -37,7 +37,8 @@
+     naver_blog:'naver_blog',naver_place:'naver_place',naver_clip:'naver_referral',google:'google_referral',tistory:'tistory',ameba:'ameba',
+     threads:'threads',kakao:'kakao',kakaotalk:'kakao',kakao_talk:'kakao',kakao_channel:'kakao',
+     google_search:'google_referral',naver_search:'naver_referral',naver_cafe:'naver_referral',
+-    facebook:'facebook',fb:'facebook',youtube:'youtube',muse:'muse_referral',ai:'ai_referral',grok:'ai_referral',deepseek:'ai_referral'};
++    facebook:'facebook',fb:'facebook',youtube:'youtube',tiktok:'tiktok',x:'x',twitter:'x',
++    xiaohongshu:'xiaohongshu',xhs:'xiaohongshu',rednote:'xiaohongshu',muse:'muse_referral',ai:'ai_referral',grok:'ai_referral',deepseek:'ai_referral'};
+   const allowed = new Set([...Object.values(tags),'direct_unknown','other_referral','paid_google','paid_meta','paid_naver','paid_tagged']);
+   const knownPages = new Set([...Object.values(pages),'other']);
+   function domain(h) {
+@@ -55,6 +56,9 @@
+     if (at('instagram.com')) return 'instagram';
+     if (at('facebook.com') || at('fb.com')) return 'facebook';
+     if (at('youtube.com') || at('youtu.be')) return 'youtube';
++    if (at('tiktok.com')) return 'tiktok';
++    if (at('t.co') || at('x.com') || at('twitter.com')) return 'x';
++    if (at('xiaohongshu.com') || at('rednote.com') || at('xhslink.com')) return 'xiaohongshu';
+     if (at('blog.naver.com')) return 'naver_blog';
+     if (at('map.naver.com') || at('place.naver.com')) return 'naver_place';
+     if (at('talk.naver.com')) return 'naver_talk';
+@@ -208,14 +212,21 @@
+     },{passive:true});
+   }
+   document.addEventListener('click',e=>{
+-    if (!e.isTrusted || e.defaultPrevented || e.button!==0 || document.visibilityState!=='visible') return;
++    if (!e.isTrusted || e.button!==0 || document.visibilityState!=='visible') return;
+     const a=e.target.closest?.('a[href]');
+     if (!a || a.hasAttribute('download')) return;
++    // WeChat has no chat URL: its buttons show the ID on this site, either in a
++    // dialog (#ab-wechat, which prevents the default) or on the zh-Hans booking page.
++    const wechat=a.hash==='#ab-wechat' || (a.hash==='#international-contact' && a.pathname.startsWith('/zh-Hans/'));
++    if (e.defaultPrevented && !wechat) return;
+     try {
+       const u=new URL(a.href,location.href);
+       let kind;
+-      if (u.protocol==='tel:') kind='phone';
++      if (wechat) kind='wechat';
++      else if (u.protocol==='tel:') kind='phone';
+       else if (u.hostname==='pf.kakao.com' && /\/chat\/?$/.test(u.pathname)) kind='kakao';
++      else if (u.hostname==='line.me') kind='line';
++      else if (u.hostname==='wa.me') kind='whatsapp';
+       else if (page!=='booking' && u.origin===location.origin && pathKey(u.pathname)==='/booking' &&
+                !a.hasAttribute('hreflang') && !a.closest('details.language')) kind='form';
+       if (kind) {ensureVisit();send(kind);}
+--- a/visitor-nav.js
++++ b/visitor-nav.js
+@@ -29,7 +29,8 @@
+  const tags={instagram:'instagram',ig:'instagram',linktree:'linktree','linktr.ee':'linktree',
+    naver:'naver_referral',naver_talk:'naver_talk',naver_blog:'naver_blog',naver_place:'naver_place',naver_clip:'naver_clip',
+    naver_cafe:'naver_cafe',naver_search:'naver_search',google:'google_referral',
+-   tistory:'tistory',ameba:'ameba',facebook:'facebook',fb:'facebook',youtube:'youtube'};
++   tistory:'tistory',ameba:'ameba',facebook:'facebook',fb:'facebook',youtube:'youtube',
++   tiktok:'tiktok',x:'x',twitter:'x',xiaohongshu:'xiaohongshu',xhs:'xiaohongshu',rednote:'xiaohongshu'};
+  const placements=new Set(['youtube_profile','naver_talk_profile','naver_blog_post','naver_blog_profile','naver_place_home','naver_clip_profile',
+    'instagram_profile','instagram_story','instagram_dm','linktree_ko','linktree_ja',
+    'tistory_menu','tistory_post','ameba_profile','ameba_post']);
+@@ -54,6 +55,9 @@
+    if (host === 'instagram.com' || host.endsWith('.instagram.com')) return 'instagram';
+    if (/^(?:[\w-]+\.)*facebook\.com$/.test(host)) return 'facebook';
+    if (/^(?:[\w-]+\.)*youtube\.com$/.test(host)||host==='youtu.be') return 'youtube';
++   if (/^(?:[\w-]+\.)*tiktok\.com$/.test(host)) return 'tiktok';
++   if (host==='t.co'||/^(?:[\w-]+\.)*(?:x|twitter)\.com$/.test(host)) return 'x';
++   if (/^(?:[\w-]+\.)*(?:xiaohongshu|rednote|xhslink)\.com$/.test(host)) return 'xiaohongshu';
+    if (host==='talk.naver.com') return 'naver_talk';
+    if (/^(?:[\w-]+\.)*blog\.naver\.com$/.test(host)) return 'naver_blog';
+    if (/^(?:[\w-]+\.)*(?:map|place)\.naver\.com$/.test(host)) return 'naver_place';
+--- a/form-progress.js
++++ b/form-progress.js
+@@ -10,7 +10,7 @@
+  const booking=/^\/(?:en\/|ja\/|vi\/|zh-Hans\/|zh-Hant\/|th\/)?booking(?:\/index\.html|\/)?$/.test(location.pathname);
+  const bits={open:0,name:1,phone:2,area:4,source:8,consent:16,review:32,send:64};
+  const fields={name:'name',phone:'phone',area:'area',profileAnswer:'source',consent:'consent'};
+- const channels=new Set('chatgpt gemini claude perplexity copilot ai_referral muse_referral instagram facebook youtube linktree naver_referral naver_blog naver_place naver_talk google_referral tistory ameba paid_google paid_naver paid_meta paid_tagged other_referral direct_unknown threads kakao'.split(' '));
++ const channels=new Set('chatgpt gemini claude perplexity copilot ai_referral muse_referral instagram facebook youtube linktree naver_referral naver_blog naver_place naver_talk google_referral tistory ameba paid_google paid_naver paid_meta paid_tagged other_referral direct_unknown threads kakao tiktok x xiaohongshu'.split(' '));
+  const pages=new Set('home booking part crown hairline temple director front_guide transplant_guide safety_guide aftercare_guide academy other'.split(' '));
+  let memory=null;
+  function save(v){
+--- a/cta-metrics.js
++++ b/cta-metrics.js
+@@ -1,4 +1,4 @@
+-// A short-lived document key measures the four Korean consultation buttons.
++// A short-lived document key measures the five Korean consultation buttons.
+ // No visitor identity, full URL, referrer, photo, or form value is collected.
+ (() => {
+  if(window.abInspection||window.navigator?.webdriver||window.navigator?.globalPrivacyControl||window.navigator?.doNotTrack==="1"||window.doNotTrack==="1")return;
+@@ -6,7 +6,8 @@
+   '/':['home_faq',"#consultation-guide .guide-book a[href='/booking/']"],
+   '/cases/parting/':['part_bottom','main .case-near-cta a.btn.primary'],
+   '/cases/crown/':['crown_bottom','main .case-near-cta a.btn.primary'],
+-  '/cases/hairline/':['hairline_bottom','main .case-consult + .actions a.btn.primary']
++  '/cases/hairline/':['hairline_bottom','main .case-consult + .actions a.btn.primary'],
++  '/cases/temple/':['temple_bottom','main .case-near-cta a.btn.primary']
+  };
+  if(location.hostname!=='abundantsmp.com'||!Object.hasOwn(targets,location.pathname))return;
+  try {if(window.parent!==window||window.abundantCtaMetrics)return;}catch{return;}
+@@ -18,7 +19,8 @@
+   'naver_blog_profile','naver_place_home','naver_clip_profile','instagram_profile','instagram_story','instagram_dm',
+   'linktree_ko','linktree_ja','tistory_menu','tistory_post','ameba_profile','ameba_post','ai_referral','muse_referral',
+   'other_referral','direct_unknown','paid_tagged','paid_meta','paid_google','paid_naver','linktree_home_ko',
+-  'linktree_home_ja','tistory_booking','tistory_home','tistory_case','ameba_booking','ameba_case','ameba_home'
++  'linktree_home_ja','tistory_booking','tistory_home','tistory_case','ameba_booking','ameba_case','ameba_home',
++  'tiktok','x','xiaohongshu'
+  ]);
+  const safeChannel=value=>channels.has(value)?value:'direct_unknown';
+  let initialChannel='direct_unknown', key;
