@@ -25,20 +25,32 @@ function normalize(raw,iso,lib) {
   const n=lib.parsePhoneNumberWithError(input, {defaultCountry:manual?undefined:iso,extract:false});
   if(!manual&&n.countryCallingCode!==lib.getCountryCallingCode(iso))return '';
   if(!n.isPossible() || !/^\+[1-9]\d{4,14}$/.test(n.number))return '';
-  if(n.countryCallingCode==='82'&&!/^\+8210\d{8}$/.test(n.number))return '';
+  // Look at what was typed: 088 opens a Korean carrier code but also Indonesian mobile numbers.
+  if(n.countryCallingCode==='82'&&!(/^\+8210\d{8}$/.test(n.number)&&/^\+?(?:0?82)?0?10\d{8}$/.test(input)))return '';
   return n.number;
  }catch{return ''}
 }
 // Where a form starts: the first country is the page language's own, the rest also head its list.
 const home={ko:['KR'],ja:['JP'],th:['TH'],vi:['VN'],'zh-Hans':['CN'],'zh-Hant':['TW','HK','MO']};
 // The browser's own region (zh-HK, en-GB) is closer when the page language is used in several countries.
-function startRegion(lang,languages,lib) {
+function likelyRegion(lang,languages,lib) {
  const near=home[lang];
  for(const tag of languages){
   const iso=/^[a-z]{2,3}(?:-[a-z]{4})?-([a-z]{2})$/i.exec(tag)?.[1].toUpperCase();
   if(iso&&(near?near.includes(iso):lib.isSupportedCountry(iso)))return iso;
  }
  return near?near[0]:'KR';
+}
+// A language alone proves little: phones all over the world are sold set to English (US), and a 0912 number from
+// Taiwan passes for a Vietnamese one. So the clock has to agree. On a page in one country's language it must be that
+// country's or Korea's, on the English page that of the browser's region. Otherwise the form starts at Korea, as it
+// always did: it takes 010 numbers and asks everybody else for the country.
+const local={ja:/Tokyo|Seoul/,th:/Bangkok|Seoul/,vi:/Saigon|Ho_Chi_Minh|Seoul/,'zh-Hans':/Shanghai|Urumqi|Seoul/,'zh-Hant':/Taipei|Hong_Kong|Maca[uo]|Seoul/};
+function startRegion(lang,languages,lib,zone) {
+ const iso=likelyRegion(lang,languages,lib),code=lib.getCountryCallingCode(iso);
+ if(local[lang])return local[lang].test(zone)?iso:'KR';
+ const zones=c=>{const l=new Intl.Locale('und-'+c);return l.getTimeZones?.()||l.timeZones||[]};
+ return lib.getCountries().some(c=>lib.getCountryCallingCode(c)===code&&zones(c).includes(zone))?iso:'KR'; // +1 and +7 are shared
 }
 function entries(lib,lang,top=['KR']) {
  const rank=r=>top.includes(r.iso)?top.indexOf(r.iso):top.length;
@@ -73,24 +85,34 @@ function readPrefixed(value,region,lib){
 }
 // Until the visitor picks a country it is only our guess, so it takes only numbers that fit that country, mobile
 // ones where we can tell. Otherwise a number from elsewhere would be saved under the wrong code unnoticed.
-const mobile={KR:/^\+8210\d{8}$/,JP:/^\+81[5-9]0\d{8}$/,CN:/^\+861[3-9]\d{9}$/,TW:/^\+8869\d{8}$/,HK:/^\+852[4-9]\d{7}$/,MO:/^\+8536\d{7}$/,VN:/^\+84[35789]\d{8}$/};
-function readGuess(typed,iso,lib){
- const n=normalize(typed,iso,lib);
- if(!n)return '';
- if(mobile[iso])return mobile[iso].test(n)?n:'';
+const mobile={KR:/^\+8210\d{8}$/,JP:/^\+81[5-9]0\d{8}$/,CN:/^\+861[3-9]\d{9}$/,TW:/^\+8869\d{8}$/,HK:/^\+852[4-9]\d{7}$/,MO:/^\+8536\d{7}$/,VN:/^\+84[35789]\d{8}$/,TH:/^\+66[689]\d{8}$/,ID:/^\+628\d{8,11}$/,DE:/^\+491[5-7]\d{8,9}$/,FI:/^\+358(?:4\d|50)\d{4,8}$/,XK:/^\+3834[3-9]\d{6}$/};
+function fits(n,iso,lib){
+ if(mobile[iso])return mobile[iso].test(n);
  const p=lib.parsePhoneNumberWithError(n),type=p.getType(); // The small metadata knows types for some countries only.
- return p.isValid()&&(!type||type.includes('MOBILE'))?n:'';
+ return p.isValid()&&(!type||type.includes('MOBILE'));
+}
+function readGuess(typed,iso,lib){
+ for(const s of [typed,'+'+typed.trim()]){ // the + of a full number may be missing
+  const n=normalize(s,iso,lib);
+  if(n&&fits(n,iso,lib))return n;
+ }
+ return '';
 }
 // Finds the country a number belongs to. start is the guessed country, or '' once the visitor has picked one.
 function recognise(value,region,start,lib){
  const raw=phoneText(value),at=raw.lastIndexOf('+'),full=raw.slice(Math.max(at,0)),own=full.startsWith(region.cc||'+');
  const typed=own?full.slice(region.cc.length):full;
  // Residents of Korea use every language's form, and some pick their nationality. 010 and eight digits is a mobile
- // number only in Korea and Egypt; read as any other country's it would be saved as a number nobody can call.
- const korean=/^0?10\d{8}$/.test(typed.replace(/\D/g,''))&&(start||region.iso)!=='EG'&&normalize(typed,'KR',lib);
+ // number only in Korea and Egypt; read as any other country's it would be saved as a number nobody can call. The
+ // same goes for 82 10 and eight digits without the +.
+ const plain=typed.replace(/\D/g,''),korean=/^(?:82)?0?10\d{8}$/.test(plain)&&(plain[0]==='8'||region.iso!=='EG')&&normalize(typed,'KR',lib);
  if(korean)return {iso:'KR',number:korean};
- if(!start){const n=readPrefixed(full,region,lib);if(n)return {iso:region.iso,number:n}}
- else for(const iso of [start,'KR']){const n=readGuess(typed,iso,lib);if(n)return {iso,number:n}}
+ if(start)for(const iso of [start,'KR']){const n=readGuess(typed,iso,lib);if(n)return {iso,number:n}}
+ else{
+  // Take what the picked country allows, but not its calling code twice: 62812… typed after +62 is +62 812….
+  const n=readPrefixed(full,region,lib),once=n&&!fits(n,region.iso,lib)&&normalize('+'+plain,region.iso,lib);
+  if(n)return {iso:region.iso,number:once&&fits(once,region.iso,lib)?once:n};
+ }
  if(at<0||own)return null;
  try{ // A complete number names its own country.
   const p=lib.parsePhoneNumberWithError(full),iso=p.country||p.getPossibleCountries()[0],n=normalize(full,iso,lib);
@@ -100,8 +122,10 @@ function recognise(value,region,start,lib){
 function mount(host,tel,reset) {
  const lib=root.libphonenumber;
  if(!lib||!host||!root.Intl?.DisplayNames)return null;
- const lang=document.documentElement.lang||'ko',t=text[lang]||text.en;
- const initial=startRegion(lang,[].concat(navigator.languages||navigator.language||[]),lib),regions=entries(lib,lang,[initial,...(home[lang]||[]),'KR']);
+ const lang=document.documentElement.lang||'ko',t=text[lang]||text.en,languages=[].concat(navigator.languages||navigator.language||[]);
+ let initial='KR'; // a browser that cannot answer must not stop the whole form
+ try{initial=startRegion(lang,languages,lib,new Intl.DateTimeFormat().resolvedOptions().timeZone)}catch{}
+ const regions=entries(lib,lang,[initial,...(home[lang]||[]),likelyRegion(lang,languages,lib),'KR']);
  const el=(tag,attrs={},s='')=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(s)e.textContent=s;return e};
  const label=el('label',{for:'booking-country-select'},t[0]);
  const select=el('select',{id:'booking-country-select'}), btn=el('button',{type:'button',class:'country-current','aria-haspopup':'dialog','aria-controls':'booking-country-dialog'});
@@ -109,18 +133,19 @@ function mount(host,tel,reset) {
  host.append(label,select);host.hidden=false;
  const hint=el('small',{id:'booking-phone-hint',class:'phone-hint'});tel.after(hint);tel.setAttribute('aria-describedby','booking-phone-hint');tel.autocomplete='tel';tel.dir='ltr';
  const current=()=>regions.find(r=>r.iso===select.value);
- let lastCode,picked=false;
+ let lastCode,shown,picked=false;
  // The page's own message is under the button, off screen on a phone, so say it at the number too.
  function warn(bad){
   hint.textContent=bad?t[9]:current().cc?t[5]:t[6];hint.classList.toggle('phone-error',bad);
   if(bad)tel.setAttribute('aria-invalid','true');else tel.removeAttribute('aria-invalid');
  }
- function sync(){const r=current();tel.value=switchPrefix(tel.value,lastCode,r.cc);lastCode=r.cc;btn.textContent=r.flag+'  '+r.name;btn.setAttribute('aria-label',t[0]+': '+btn.textContent+(r.cc?' '+r.cc:''));warn(false);tel.placeholder=examples[r.iso]||(r.cc?'':'+…');}
+ function sync(){const r=current();tel.value=switchPrefix(tel.value,lastCode,r.cc);lastCode=r.cc;shown=r.iso;btn.textContent=r.flag+'  '+r.name;btn.setAttribute('aria-label',t[0]+': '+btn.textContent+(r.cc?' '+r.cc:''));warn(false);tel.placeholder=examples[r.iso]||(r.cc?'':'+…');}
  function change(){picked=true;sync();reset()}
  select.addEventListener('change',change);sync();
  function focusNumber(){tel.focus();tel.setSelectionRange(tel.value.length,tel.value.length)}
  // Show the country the number belongs to and write the number out in full.
  function settle(){
+  if(select.value!==shown){picked=true;sync()} // the Back button restores the country picked last time without a change event
   const hit=recognise(tel.value,current(),picked?'':initial,lib);
   if(!hit)return '';
   if(hit.iso!==select.value){picked=!!hit.named;select.value=hit.iso;sync()}
@@ -128,10 +153,12 @@ function mount(host,tel,reset) {
   return hit.number;
  }
  // Keep an empty control seeded on touch keyboards, and do not duplicate a pasted calling code.
- tel.addEventListener('input',()=>{
+ tel.addEventListener('input',e=>{
   warn(false);
   const cc=current().cc,raw=phoneText(tel.value),prefix=cc?cc+' ':'+';
-  if(!raw || (cc && (raw===cc||cc.startsWith(raw))))tel.value=prefix;
+  // A + typed over the old number starts a full one: putting +81 in its place would turn +82 10… into +81 82 10….
+  const typing=/^insert/.test(e.inputType||'');
+  if(!raw || (cc && (raw===cc||(!typing&&cc.startsWith(raw)))))tel.value=prefix;
   else if(!raw.startsWith('+'))tel.value=prefix+raw;
  });
  tel.addEventListener('paste',e=>{
@@ -139,7 +166,7 @@ function mount(host,tel,reset) {
   if(!pasted.startsWith('+'))return;
   e.preventDefault();tel.value=pasted;warn(false);reset();focusNumber();
  });
- tel.addEventListener('blur',settle);
+ tel.addEventListener('blur',settle);root.addEventListener?.('pageshow',settle);
  const dlg=el('dialog',{id:'booking-country-dialog',class:'country-dialog','aria-labelledby':'booking-country-title'});
  if(typeof dlg.showModal==='function'){
   host.append(btn);select.hidden=true;label.htmlFor='booking-country-open';btn.id='booking-country-open';
@@ -163,5 +190,5 @@ function mount(host,tel,reset) {
  tel.form.addEventListener('reset',()=>queueMicrotask(()=>{picked=false;sync()}));
  return {read:()=>{const n=settle();warn(!n);return n}};
 }
-root.AbundantBookingPhone={mount,normalize,entries,switchPrefix,readPrefixed,startRegion,recognise};
+root.AbundantBookingPhone={mount,normalize,entries,switchPrefix,readPrefixed,likelyRegion,startRegion,recognise};
 })(globalThis);
